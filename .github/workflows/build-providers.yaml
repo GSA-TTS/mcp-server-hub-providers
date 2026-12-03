@@ -75,11 +75,13 @@ jobs:
 
       - name: Scan Login.gov image with all findings retained
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          # Pass directly to Trivy: the action's trivyignores input requires a regular file.
+          TRIVY_IGNOREFILE: /dev/null
         with:
           scan-type: image
           image-ref: local/gsa-providers:verify
           scanners: vuln
-          trivyignores: /dev/null
           format: json
           output: trivy-logingov.json
           exit-code: '0'
