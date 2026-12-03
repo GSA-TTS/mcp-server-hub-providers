@@ -74,3 +74,31 @@ FROM runtime AS encryption-bins
 WORKDIR /obot-providers
 COPY --from=encryption-bins-package /encryption-bins-runtime/bin/ /bin/
 COPY --from=encryption-bins-package /encryption-bins-runtime/obot-providers/ /obot-providers/
+
+# Isolated GSA Login.gov layer: no other provider is rebuilt by this target.
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS logingov-builder
+ENV GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0
+WORKDIR /src
+COPY auth-providers-common/ ./auth-providers-common/
+COPY login.gov-auth-provider/ ./login.gov-auth-provider/
+COPY auth-providers/login.gov-auth-provider.yaml ./auth-providers/login.gov-auth-provider.yaml
+WORKDIR /src/login.gov-auth-provider
+ARG TARGETOS
+ARG TARGETARCH
+RUN test "$(go env GOVERSION)" = go1.27.4 && \
+    test "$TARGETOS" = linux && \
+    case "$TARGETARCH" in amd64|arm64) ;; *) exit 1 ;; esac && \
+    GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -mod=readonly -trimpath -o /layout/providers/login.gov-auth-provider/bin/obot-provider . && \
+    mkdir -p /layout/providers/auth-providers /layout/providers/auth-providers-common /runtime/etc/ssl/certs /runtime/tmp && \
+    chmod 1777 /runtime/tmp && \
+    cp /etc/ssl/certs/ca-certificates.crt /runtime/etc/ssl/certs/ && \
+    cp /src/auth-providers/login.gov-auth-provider.yaml /layout/providers/auth-providers/ && \
+    cp -a /src/auth-providers-common/templates /layout/providers/auth-providers-common/ && \
+    printf 'export OBOT_SERVER_PROVIDER_REGISTRIES="/obot-providers/providers"\n' > /layout/.envrc.providers.logingov
+
+# Keep ordinary ELF binaries inspectable. No UPX or package installation.
+FROM scratch AS logingov-provider
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+WORKDIR /obot-providers/providers
+COPY --from=logingov-builder /runtime/ /
+COPY --from=logingov-builder /layout/ /obot-providers/

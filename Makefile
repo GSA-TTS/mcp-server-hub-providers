@@ -13,3 +13,9 @@ package-encryption-bins:
 
 docker-build:
 	docker build -t obot-platform/providers:latest --target providers .
+
+.PHONY: verify-logingov
+verify-logingov:
+	cd login.gov-auth-provider && GOWORK=off go mod tidy -diff
+	cd login.gov-auth-provider && GOWORK=off go vet ./...
+	cd login.gov-auth-provider && GOWORK=off go test -mod=readonly -race -count=1 ./...

@@ -1,53 +1,142 @@
-name: Build providers
+name: Build GSA Login.gov provider
 
 permissions:
-  id-token: write
   contents: read
-  packages: write
 
 on:
   pull_request:
     branches:
       - main
+    paths: &provider-paths
+      - 'login.gov-auth-provider/**'
+      - 'auth-providers-common/**'
+      - 'auth-providers/login.gov-auth-provider.yaml'
+      - 'scripts/verify-logingov-provider-image.sh'
+      - 'Dockerfile'
+      - '.github/workflows/build-providers.yaml'
   push:
     branches:
       - main
     tags:
       - "v*"
+    paths: *provider-paths
 
 jobs:
   build:
-    runs-on: depot-ubuntu-22.04
+    if: github.repository == 'GSA-TTS/mcp-server-hub-providers'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     concurrency:
-      group: oss-providers-build
-      cancel-in-progress: true
+      group: gsa-providers-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Compute GSA tags
+        id: tags
+        run: |
+          set -euo pipefail
+          image=ghcr.io/gsa-tts/mcp-server-hub-providers/providers
+          tags="${image}:sha-${GITHUB_SHA}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tags="${tags},${image}:${GITHUB_REF_NAME}"
+          fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      - name: Build Login.gov-only image for verification
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          target: logingov-provider
+          platforms: linux/amd64
+          pull: true
+          load: true
+          tags: local/gsa-providers:verify
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verify Login.gov-only layout
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          provider="$(docker create --platform linux/amd64 local/gsa-providers:verify /not-executed)"
+          trap 'docker rm "$provider"' EXIT
+          docker cp "$provider:/obot-providers" "$work/obot-providers"
+          docker cp "$provider:/etc/ssl/certs/ca-certificates.crt" "$work/ca-certificates.crt"
+          test -s "$work/ca-certificates.crt"
+          bash scripts/verify-logingov-provider-image.sh "$work/obot-providers"
+
+      - name: Scan Login.gov image with all findings retained
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: local/gsa-providers:verify
+          scanners: vuln
+          trivyignores: /dev/null
+          format: json
+          output: trivy-logingov.json
+          exit-code: '0'
+
+      - name: Retain complete scan report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: logingov-provider-vulnerabilities
+          path: trivy-logingov.json
+          if-no-files-found: error
+
+      - name: Enforce HIGH and CRITICAL vulnerability gate
+        run: |
+          python3 - <<'PY'
+          import json
+          with open('trivy-logingov.json') as report:
+              results = json.load(report).get('Results') or []
+          if not any(item.get('Type') == 'gobinary' and item.get('Target', '').endswith('login.gov-auth-provider/bin/obot-provider') for item in results):
+              raise SystemExit('Missing Login.gov binary scan coverage')
+          blocked = []
+          for result in results:
+              for finding in result.get('Vulnerabilities') or []:
+                  if finding.get('Severity') in ('HIGH', 'CRITICAL'):
+                      blocked.append(finding)
+                      print(result.get('Target'), finding.get('VulnerabilityID'), finding.get('PkgName'), finding.get('Severity'))
+          if blocked:
+              raise SystemExit('Publication blocked by HIGH/CRITICAL findings')
+          print('HIGH/CRITICAL gate passed; other severities remain in the report')
+          PY
 
       - name: Log in to GitHub Container Registry
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and Push Docker image
-        uses: depot/build-push-action@v1
+      - name: Publish verified GSA image
+        if: github.event_name != 'pull_request'
         id: build-and-push
-        with:
-          project: bbqjs4tj1g
-          context: .
-          push: ${{ github.event_name != 'pull_request' }}
-          pull: true
-          target: providers
-          platforms: linux/amd64,linux/arm64
-          tags: |
-            ${{ github.ref_type == 'tag' && format('ghcr.io/obot-platform/providers:{0}', github.ref_name) || format('ghcr.io/{0}:latest', github.repository) }}
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra tags <<< "$TAGS"
+          for tag in "${tags[@]}"; do
+            docker tag local/gsa-providers:verify "$tag"
+            docker push "$tag"
+          done
+          digest="$(docker image inspect local/gsa-providers:verify --format '{{json .RepoDigests}}' | python3 -c 'import json,sys; values=[value.split("@",1)[1] for value in json.load(sys.stdin) if value.startswith("ghcr.io/gsa-tts/mcp-server-hub-providers/providers@sha256:")]; assert values and len(set(values)) == 1, "Missing or inconsistent published digest"; print(values[0])')"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Install Cosign
         if: github.event_name != 'pull_request'
-        uses: sigstore/cosign-installer@v3.8.1
+        uses: sigstore/cosign-installer@053f9b74638557590800a301da1ba82351507e2c # v3.8.1
         with:
           cosign-release: "v2.4.3"
 
@@ -55,10 +144,13 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
-          TAGS: ${{ github.ref_type == 'tag' && format('ghcr.io/obot-platform/providers:{0}', github.ref_name) || format('ghcr.io/{0}:latest', github.repository) }}
+          TAGS: ${{ steps.tags.outputs.tags }}
         run: |
-          images=""
-          for tag in ${TAGS}; do
-            images+="${tag}@${DIGEST} "
+          set -euo pipefail
+          images=()
+          IFS=',' read -ra tags <<< "$TAGS"
+          for tag in "${tags[@]}"; do
+            images+=("${tag}@${DIGEST}")
           done
-          cosign sign --yes ${images}
+          cosign sign --yes "${images[@]}"
+          echo "Published digest: ${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
