@@ -1,0 +1,54 @@
+name: Login.gov
+command: login.gov-auth-provider/bin/obot-provider
+icon: https://raw.githubusercontent.com/GSA-TTS/mcp-server-hub-catalog/main/icons/login_gov.png
+iconDark: https://raw.githubusercontent.com/GSA-TTS/mcp-server-hub-catalog/main/icons/login_gov.png
+description: Authenticate users with Login.gov. Expired sessions require fresh authentication.
+link: https://login.gov/
+postgresTablePrefix: logingov_
+requiredConfigurationParameters:
+  - name: OBOT_LOGINGOV_AUTH_PROVIDER_CLIENT_ID
+    friendlyName: Client ID
+    description: Service-provider identifier registered in the Login.gov Partner Portal.
+  - name: OBOT_LOGINGOV_AUTH_PROVIDER_JWT_KEY
+    friendlyName: Client assertion signing key
+    description: RSA private key in PEM format, at least 2048 bits, whose public certificate is registered with Login.gov.
+    sensitive: true
+    multiline: true
+  - name: OBOT_AUTH_PROVIDER_COOKIE_SECRET
+    friendlyName: Cookie encryption secret
+    description: Base64-encoded cookie encryption secret supplied by Obot.
+    sensitive: true
+    hidden: true
+optionalConfigurationParameters:
+  - name: OBOT_LOGINGOV_AUTH_PROVIDER_PUBJWK_URL
+    friendlyName: Login.gov verification JWKS URL
+    description: Optional compatibility input. Must match the selected environment's discovered Login.gov certs endpoint, not the application's public key URL.
+  - name: OBOT_LOGINGOV_AUTH_PROVIDER_ENVIRONMENT
+    friendlyName: Environment
+    description: sandbox or production; defaults to sandbox.
+  - name: OBOT_LOGINGOV_AUTH_PROVIDER_ACR_VALUES
+    friendlyName: ACR values
+    description: Assurance request; defaults to urn:acr.login.gov:auth-only. Actual assurance depends on the registered integration and returned claims.
+  - name: OBOT_AUTH_PROVIDER_EMAIL_DOMAINS
+    friendlyName: Allowed email domains
+    description: Comma-separated allowed domains; defaults to all domains.
+  - name: OBOT_AUTH_PROVIDER_POSTGRES_CONNECTION_DSN
+    friendlyName: PostgreSQL connection string
+    description: Optional session-store DSN supplied by Obot.
+    sensitive: true
+    hidden: true
+  - name: OBOT_AUTH_PROVIDER_POSTGRES_MAX_CONNECTIONS
+    friendlyName: Maximum database connections
+    description: Optional session-store connection pool limit supplied by Obot.
+    hidden: true
+  - name: OBOT_AUTH_PROVIDER_POSTGRES_MAX_IDLE_CONNECTIONS
+    friendlyName: Maximum idle database connections
+    description: Optional idle connection pool limit supplied by Obot.
+    hidden: true
+  - name: OBOT_AUTH_PROVIDER_POSTGRES_CONNECTION_LIFETIME_SECONDS
+    friendlyName: Database connection lifetime
+    description: Optional connection lifetime in seconds supplied by Obot.
+    hidden: true
+  - name: OBOT_AUTH_PROVIDER_ENABLE_LOGGING
+    friendlyName: Enable logging
+    description: Defaults to disabled. Authentication logs may contain identity information; enable only under an approved logging policy.
