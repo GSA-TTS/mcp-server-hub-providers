@@ -4,7 +4,7 @@ go 1.27
 
 replace github.com/obot-platform/providers/auth-providers-common => ../auth-providers-common
 
-replace github.com/oauth2-proxy/oauth2-proxy/v7 => github.com/GSA-TTS/mcp-server-hub-oauth2-proxy/v7 v7.0.0-20261203114302-0a5b4629e6df
+replace github.com/oauth2-proxy/oauth2-proxy/v7 => github.com/GSA-TTS/mcp-server-hub-oauth2-proxy/v7 v7.0.0-20261204190108-2c0afb335b84
 
 require (
 	github.com/oauth2-proxy/oauth2-proxy/v7 v7.8.1
