@@ -77,6 +77,10 @@ func TestProviderStartupDiagnostics(t *testing.T) {
 		code   string
 	}{
 		{detail: "error building OIDC ProviderVerifier: synthetic-token https://example.invalid/private", code: "DISCOVERY"},
+		{detail: "could not create provider data: error building OIDC ProviderVerifier: synthetic-token https://example.invalid/private", code: "DISCOVERY"},
+		{detail: "could not create provider data: login.gov discovery returned an unexpected signing JWKS URL", code: "JWKS"},
+		{detail: "could not create provider data: synthetic-secret", code: ""},
+		{detail: "synthetic-secret could not create provider data: error building OIDC ProviderVerifier: synthetic-token", code: ""},
 		{detail: "login.gov discovery returned an unexpected endpoint", code: "ENDPOINT"},
 		{detail: "login.gov discovery returned an unexpected signing JWKS URL", code: "JWKS"},
 		{detail: "login.gov requires a single RSA PEM private key", code: "KEY_FORMAT"},

@@ -66,6 +66,8 @@ func proxyStartupCode(cause error) string {
 // Match fixed constructor messages exactly, except the OIDC wrapper whose
 // variable detail is deliberately discarded. Unknown messages fail closed.
 func providerStartupCode(detail string) string {
+	// NewProvider wraps errors from newProviderDataFromConfig with this prefix.
+	detail = strings.TrimPrefix(detail, "could not create provider data: ")
 	if strings.HasPrefix(detail, "error building OIDC ProviderVerifier: ") {
 		return "LG_STARTUP_PROXY_PROVIDER_DISCOVERY"
 	}
