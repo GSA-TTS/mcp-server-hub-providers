@@ -59,8 +59,31 @@ func TestLoginGovIssuerSelection(t *testing.T) {
 	if _, err := loginGovIssuer("unapproved"); err == nil {
 		t.Fatal("unknown environment accepted")
 	}
-	if _, _, err := loginGovOptions(Options{PubJWKURL: productionBase + "/api/openid_connect/certs"}); err == nil {
+	if _, _, err := loginGovOptions(Options{PubJWKURL: strings.TrimSuffix(productionBase, "/") + "/api/openid_connect/certs"}); err == nil {
 		t.Fatal("cross-environment JWKS accepted")
+	}
+}
+
+func TestLoginGovCanonicalIssuerJWKSCompatibility(t *testing.T) {
+	for _, environment := range []string{"sandbox", "production"} {
+		issuer, err := loginGovIssuer(environment)
+		if err != nil || !strings.HasSuffix(issuer, "/") {
+			t.Fatal("issuer must match Login.gov's slash-terminated discovery issuer")
+		}
+		opts := Options{
+			Environment:      environment,
+			ObotServerURL:    "https://obot.example",
+			AuthCookieSecret: base64.StdEncoding.EncodeToString([]byte("01234567890123456789012345678901")),
+			PubJWKURL:        strings.TrimSuffix(issuer, "/") + "/api/openid_connect/certs",
+		}
+		proxy, got, err := loginGovOptions(opts)
+		if err != nil || got != issuer || proxy.Providers[0].OIDCConfig.IssuerURL != issuer {
+			t.Fatal("canonical issuer or compatible JWKS rejected")
+		}
+		opts.PubJWKURL = issuer + "/api/openid_connect/certs"
+		if _, _, err := loginGovOptions(opts); err == nil {
+			t.Fatal("double-slash JWKS accepted")
+		}
 	}
 }
 

@@ -6,8 +6,8 @@ cloud.google.com/go/compute/metadata v0.10.0 h1:pyKMUQSwchgkIBBJGdILqQbs/BNJXqwS
 cloud.google.com/go/compute/metadata v0.10.0/go.mod h1:rGFHRrIif570kSibjFTMbt6/4/tzgJWFGI/HVol4GIk=
 github.com/Bose/minisentinel v0.0.0-20200130220412-917c5a9223bb h1:ZVN4Iat3runWOFLaBCDVU5a9X/XikSRBosye++6gojw=
 github.com/Bose/minisentinel v0.0.0-20200130220412-917c5a9223bb/go.mod h1:WsAABbY4HQBgd3mGuG4KMNTbHJCPvx9IVBHzysbknss=
-github.com/GSA-TTS/mcp-server-hub-oauth2-proxy/v7 v7.0.0-20261203114302-0a5b4629e6df h1:kGhOaYXJZZLhBvz4TeaCP0yRECxIVzzbqb8dAI1bylw=
-github.com/GSA-TTS/mcp-server-hub-oauth2-proxy/v7 v7.0.0-20261203114302-0a5b4629e6df/go.mod h1:dx4W/41bijqrgc7olRxp8fJ1qu1FUkkDbpSrSAwOecA=
+github.com/GSA-TTS/mcp-server-hub-oauth2-proxy/v7 v7.0.0-20261204190108-2c0afb335b84 h1:FKpKWQ21hTf0MGIcHUZokXZZl5wv4WVlo0epjQqJ80g=
+github.com/GSA-TTS/mcp-server-hub-oauth2-proxy/v7 v7.0.0-20261204190108-2c0afb335b84/go.mod h1:dx4W/41bijqrgc7olRxp8fJ1qu1FUkkDbpSrSAwOecA=
 github.com/Masterminds/semver/v3 v3.5.0 h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAwZ/2OOE=
 github.com/Masterminds/semver/v3 v3.5.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/a8m/envsubst v1.4.3 h1:kDF7paGK8QACWYaQo6KtyYBozY2jhQrTuNNuUxQkhJY=

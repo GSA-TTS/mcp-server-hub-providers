@@ -25,8 +25,8 @@ import (
 )
 
 const (
-	sandboxBase    = "https://idp.int.identitysandbox.gov"
-	productionBase = "https://secure.login.gov"
+	sandboxBase    = "https://idp.int.identitysandbox.gov/"
+	productionBase = "https://secure.login.gov/"
 	userInfoPath   = "/api/openid_connect/userinfo"
 )
 
@@ -106,7 +106,7 @@ func loginGovOptions(opts Options) (*options.Options, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	if opts.PubJWKURL != "" && opts.PubJWKURL != issuer+"/api/openid_connect/certs" {
+	if opts.PubJWKURL != "" && opts.PubJWKURL != strings.TrimSuffix(issuer, "/")+"/api/openid_connect/certs" {
 		return nil, "", errors.New("login.gov verification JWKS does not match selected environment")
 	}
 	publicURL, err := url.Parse(opts.ObotServerURL)
@@ -182,9 +182,9 @@ func loginGovMux(proxy *oauth2proxy.OAuthProxy, issuer, addr string) *http.Serve
 			return
 		}
 	})
-	mux.HandleFunc("/obot-get-state", loginGovState(proxy, issuer+userInfoPath, issuer))
+	mux.HandleFunc("/obot-get-state", loginGovState(proxy, strings.TrimSuffix(issuer, "/")+userInfoPath, issuer))
 	mux.HandleFunc("/obot-get-user-info", func(w http.ResponseWriter, r *http.Request) {
-		info, err := profile.FetchLoginGovProfile(r.Context(), r.Header.Get("Authorization"), issuer+userInfoPath)
+		info, err := profile.FetchLoginGovProfile(r.Context(), r.Header.Get("Authorization"), strings.TrimSuffix(issuer, "/")+userInfoPath)
 		if err != nil || info.Issuer != issuer {
 			http.Error(w, "failed to validate login.gov userinfo", http.StatusUnauthorized)
 			return
