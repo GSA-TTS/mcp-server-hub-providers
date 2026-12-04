@@ -49,7 +49,7 @@ type Options struct {
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "login.gov-auth-provider failed; check approved configuration and service availability")
+		fmt.Fprintln(os.Stderr, startupDiagnostic(err))
 		os.Exit(1)
 	}
 }
@@ -57,18 +57,18 @@ func main() {
 func run() error {
 	var opts Options
 	if err := env.LoadEnvForStruct(&opts); err != nil {
-		return err
+		return startupFailure("environment", err)
 	}
 	proxyOpts, issuer, err := loginGovOptions(opts)
 	if err != nil {
-		return err
+		return startupFailure("configuration", err)
 	}
 	if err := validation.Validate(proxyOpts); err != nil {
-		return err
+		return startupFailure("validation", err)
 	}
 	proxy, err := oauth2proxy.NewOAuthProxy(proxyOpts, oauth2proxy.NewValidator(proxyOpts.EmailDomains, proxyOpts.AuthenticatedEmailsFile))
 	if err != nil {
-		return err
+		return startupFailure("proxy", err)
 	}
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -87,7 +87,7 @@ func run() error {
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}
-	return err
+	return startupFailure("listener", err)
 }
 
 func loginGovIssuer(environment string) (string, error) {
