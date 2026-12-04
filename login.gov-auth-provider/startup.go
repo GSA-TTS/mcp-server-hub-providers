@@ -44,6 +44,9 @@ func proxyStartupCode(cause error) string {
 	if cause == nil {
 		return "LG_STARTUP_PROXY"
 	}
+	if detail, ok := strings.CutPrefix(cause.Error(), "error initialising provider: "); ok {
+		return providerStartupCode(detail)
+	}
 	for _, component := range []struct {
 		prefix string
 		code   string
@@ -58,4 +61,28 @@ func proxyStartupCode(cause error) string {
 		}
 	}
 	return "LG_STARTUP_PROXY"
+}
+
+// Match fixed constructor messages exactly, except the OIDC wrapper whose
+// variable detail is deliberately discarded. Unknown messages fail closed.
+func providerStartupCode(detail string) string {
+	if strings.HasPrefix(detail, "error building OIDC ProviderVerifier: ") {
+		return "LG_STARTUP_PROXY_PROVIDER_DISCOVERY"
+	}
+	switch detail {
+	case "login.gov discovery returned an unexpected endpoint":
+		return "LG_STARTUP_PROXY_PROVIDER_ENDPOINT"
+	case "login.gov discovery returned an unexpected signing JWKS URL":
+		return "LG_STARTUP_PROXY_PROVIDER_JWKS"
+	case "login.gov requires a single RSA PEM private key":
+		return "LG_STARTUP_PROXY_PROVIDER_KEY_FORMAT"
+	case "login.gov requires an unencrypted RSA private key":
+		return "LG_STARTUP_PROXY_PROVIDER_KEY_TYPE"
+	case "login.gov requires a valid RSA private key of at least 2048 bits":
+		return "LG_STARTUP_PROXY_PROVIDER_KEY_VALIDITY"
+	case "failed to initialize Login.gov assertion signer":
+		return "LG_STARTUP_PROXY_PROVIDER_SIGNER"
+	default:
+		return "LG_STARTUP_PROXY_PROVIDER"
+	}
 }
