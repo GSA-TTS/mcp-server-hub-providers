@@ -70,3 +70,37 @@ func TestProxyStartupComponentDiagnostics(t *testing.T) {
 		t.Fatal("nil constructor error must use the safe fallback")
 	}
 }
+
+func TestProviderStartupDiagnostics(t *testing.T) {
+	for _, tc := range []struct {
+		detail string
+		code   string
+	}{
+		{detail: "error building OIDC ProviderVerifier: synthetic-token https://example.invalid/private", code: "DISCOVERY"},
+		{detail: "login.gov discovery returned an unexpected endpoint", code: "ENDPOINT"},
+		{detail: "login.gov discovery returned an unexpected signing JWKS URL", code: "JWKS"},
+		{detail: "login.gov requires a single RSA PEM private key", code: "KEY_FORMAT"},
+		{detail: "login.gov requires an unencrypted RSA private key", code: "KEY_TYPE"},
+		{detail: "login.gov requires a valid RSA private key of at least 2048 bits", code: "KEY_VALIDITY"},
+		{detail: "failed to initialize Login.gov assertion signer", code: "SIGNER"},
+		{detail: "synthetic-secret", code: ""},
+		{detail: "login.gov requires a single RSA PEM private key synthetic-secret", code: ""},
+		{detail: "synthetic-secret error building OIDC ProviderVerifier: synthetic-token", code: ""},
+	} {
+		t.Run(tc.detail, func(t *testing.T) {
+			cause := errors.New("error initialising provider: " + tc.detail)
+			failure := startupFailure("proxy", cause)
+			code := "LG_STARTUP_PROXY_PROVIDER"
+			if tc.code != "" {
+				code += "_" + tc.code
+			}
+			want := "login.gov-auth-provider failed: " + code + "; check approved configuration and service availability"
+			if failure.Error() != want || startupDiagnostic(fmt.Errorf("synthetic-secret: %w", failure)) != want {
+				t.Fatal("provider diagnostic must emit only the fixed allowlisted code")
+			}
+			if !errors.Is(failure, cause) {
+				t.Fatal("provider failure must preserve its cause internally")
+			}
+		})
+	}
+}
