@@ -76,7 +76,7 @@ COPY --from=encryption-bins-package /encryption-bins-runtime/bin/ /bin/
 COPY --from=encryption-bins-package /encryption-bins-runtime/obot-providers/ /obot-providers/
 
 # Isolated GSA Login.gov layer: no other provider is rebuilt by this target.
-FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS logingov-builder
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS logingov-builder
 ENV GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0
 WORKDIR /src
 COPY auth-providers-common/ ./auth-providers-common/
@@ -85,7 +85,7 @@ COPY auth-providers/login.gov-auth-provider.yaml ./auth-providers/login.gov-auth
 WORKDIR /src/login.gov-auth-provider
 ARG TARGETOS
 ARG TARGETARCH
-RUN test "$(go env GOVERSION)" = go1.27.4 && \
+RUN test "$(go env GOVERSION)" = go1.27.5 && \
     test "$TARGETOS" = linux && \
     case "$TARGETARCH" in amd64|arm64) ;; *) exit 1 ;; esac && \
     GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -mod=readonly -trimpath -o /layout/providers/login.gov-auth-provider/bin/obot-provider . && \
